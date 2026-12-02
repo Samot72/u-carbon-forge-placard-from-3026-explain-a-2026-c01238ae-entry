@@ -7,8 +7,9 @@
 // the harness output directory and re-reads the file to prove the bytes
 // survived the round trip.
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // The placard, exactly as it will be judged: one deadpan sentence from a
 // year 3026 gallery, explaining the 2026 kitchen junk drawer — dead
@@ -83,8 +84,26 @@ function assertDeterministic(line: string): void {
   rmSync(tmp, { recursive: true, force: true });
 }
 
+/** Cross-check: when the repository's committed entry.txt sits beside this
+ *  program, it must hold exactly the same placard, so the text copy and
+ *  the program can never drift apart silently. Absent in a bare harness
+ *  copy, the check is skipped rather than failing the run. */
+function assertMatchesCommittedCopy(line: string): void {
+  const target = fileURLToPath(new URL("./entry.txt", import.meta.url));
+  if (!existsSync(target)) {
+    return;
+  }
+  const copy = readFileSync(target, "utf8");
+  if (copy !== line) {
+    throw new Error(
+      "entry.txt in the repository differs from the placard this program writes",
+    );
+  }
+}
+
 function run(): void {
   const count = assertValid(LINE);
+  assertMatchesCommittedCopy(LINE);
   assertDeterministic(LINE);
 
   const dir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
